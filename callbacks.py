@@ -18,7 +18,8 @@ from db import (
 from layout import (
     _collections_tab, _meals_tab,
     _ingredients_tab, _import_export_tab,
-    _coll_meal_list_items, _create_ing_list_items, _edit_coll_meal_list_items,
+    _coll_meal_list_items, _create_coll_meal_list_items,
+    _create_ing_list_items, _edit_coll_meal_list_items,
     _edit_ing_list_items, _ing_list_items, _ings_bar,
 )
 from styles import (
@@ -455,6 +456,18 @@ def register_callbacks(app):
         return not enabled, edit_s, not enabled, del_s
 
     # -----------------------------------------------------------------------
+    # Collections tab: toggle create form
+    # -----------------------------------------------------------------------
+
+    @app.callback(
+        Output("create-coll-form", "style"),
+        Input("toggle-create-coll-btn", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def toggle_create_coll_form(n):
+        return {"display": "block"} if n % 2 == 1 else {"display": "none"}
+
+    # -----------------------------------------------------------------------
     # Collections tab: create
     # -----------------------------------------------------------------------
 
@@ -465,19 +478,38 @@ def register_callbacks(app):
         State("create-coll-meal-select", "value"),
         State("create-coll-qty",         "value"),
         State("coll-create-meal-store",  "data"),
+        State({"type": "create-coll-meal-qty", "index": ALL}, "value"),
         prevent_initial_call=True,
     )
-    def add_coll_create_meal(_, meal_id, qty, current):
-        current = current or []
+    def add_coll_create_meal(_, meal_id, qty, current, _existing_qtys):
+        current = _sync_qtys_from_inputs(current or [], ctx.states_list[3], "meal_id")
         if not meal_id or not qty or float(qty) <= 0:
-            return current, _coll_meal_list_items(current)
+            return current, _create_coll_meal_list_items(current)
         meal_map = {m["id"]: m for m in fetch_meals()}
         meal = meal_map.get(meal_id)
         if not meal:
-            return current, _coll_meal_list_items(current)
+            return current, _create_coll_meal_list_items(current)
         updated = [x for x in current if x["meal_id"] != meal_id]
         updated.append({"meal_id": meal_id, "meal_name": meal["name"], "quantity": float(qty)})
-        return updated, _coll_meal_list_items(updated)
+        return updated, _create_coll_meal_list_items(updated)
+
+    @app.callback(
+        Output("coll-create-meal-store",  "data",     allow_duplicate=True),
+        Output("create-coll-meal-list",   "children", allow_duplicate=True),
+        Input({"type": "create-coll-meal-rm", "index": ALL}, "n_clicks"),
+        State("coll-create-meal-store", "data"),
+        State({"type": "create-coll-meal-qty", "index": ALL}, "value"),
+        prevent_initial_call=True,
+    )
+    def remove_create_coll_meal(n_clicks_list, store, _qtys):
+        if not any(n for n in n_clicks_list if n):
+            raise dash.exceptions.PreventUpdate
+        triggered = ctx.triggered_id
+        if not isinstance(triggered, dict):
+            raise dash.exceptions.PreventUpdate
+        store = _sync_qtys_from_inputs(store or [], ctx.states_list[1], "meal_id")
+        updated = [x for x in store if x["meal_id"] != triggered["index"]]
+        return updated, _create_coll_meal_list_items(updated)
 
     @app.callback(
         Output("create-coll-msg",         "children"),
@@ -489,25 +521,26 @@ def register_callbacks(app):
         State("create-coll-person",     "value"),
         State("create-coll-period",     "value"),
         State("coll-create-meal-store", "data"),
+        State({"type": "create-coll-meal-qty", "index": ALL}, "value"),
         prevent_initial_call=True,
     )
-    def submit_collection(_, person, period, meal_list):
-        meal_list = meal_list or []
+    def submit_collection(_, person, period, meal_list, _qtys):
+        meal_list = _sync_qtys_from_inputs(meal_list or [], ctx.states_list[3], "meal_id")
         if not person or not person.strip():
-            return html.Span("Person name is required.", style={"color": "red"}), meal_list, _coll_meal_list_items(meal_list), dash.no_update, dash.no_update
+            return html.Span("Person name is required.", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update, dash.no_update
         if not period:
-            return html.Span("Period is required.", style={"color": "red"}), meal_list, _coll_meal_list_items(meal_list), dash.no_update, dash.no_update
+            return html.Span("Period is required.", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update, dash.no_update
         if not meal_list:
-            return html.Span("Add at least one meal.", style={"color": "red"}), meal_list, _coll_meal_list_items(meal_list), dash.no_update, dash.no_update
+            return html.Span("Add at least one meal.", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update, dash.no_update
         pairs = [(item["meal_id"], item["quantity"]) for item in meal_list]
         coll_id, err = insert_collection(person.strip(), period, pairs)
         if err:
-            return html.Span(f"Error: {err}", style={"color": "red"}), meal_list, _coll_meal_list_items(meal_list), dash.no_update, dash.no_update
+            return html.Span(f"Error: {err}", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update, dash.no_update
         updated_colls = fetch_collections()
         opts = [{"label": f"{c['person_name']} — {c['period']}", "value": c["id"]} for c in updated_colls]
         return (
             html.Span(f"✓ Collection created for '{person.strip()}' (ID {coll_id}).", style={"color": "green"}),
-            [], _coll_meal_list_items([]), updated_colls, opts,
+            [], _create_coll_meal_list_items([]), updated_colls, opts,
         )
 
     # -----------------------------------------------------------------------

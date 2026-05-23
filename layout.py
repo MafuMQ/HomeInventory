@@ -122,6 +122,35 @@ def _edit_coll_meal_list_items(meal_list):
                   "padding": "6px 0", "borderBottom": "1px solid #f0f4f8"}))
     return html.Div(rows)
 
+
+def _create_coll_meal_list_items(meal_list):
+    """Interactive meal list for the Create Collection form."""
+    if not meal_list:
+        return html.P("No meals added yet.", style={"color": "#888", "margin": 0})
+    rows = []
+    for item in meal_list:
+        meal_id = item["meal_id"]
+        rows.append(html.Div([
+            html.Span(item["meal_name"],
+                      style={"flex": "1", "fontWeight": "500", "minWidth": "80px"}),
+            dcc.Input(
+                id={"type": "create-coll-meal-qty", "index": meal_id},
+                type="number", value=item["quantity"],
+                min=1, step=1,
+                style={"width": "70px", "padding": "5px 8px", "borderRadius": "4px",
+                       "border": "1px solid #ccc", "fontSize": "0.9rem"},
+            ),
+            html.Button(
+                "\u2715",
+                id={"type": "create-coll-meal-rm", "index": meal_id},
+                n_clicks=0,
+                style={**BTN_RED, "padding": "3px 9px", "fontSize": "0.82rem",
+                       "lineHeight": "1"},
+            ),
+        ], style={"display": "flex", "alignItems": "center", "gap": "8px",
+                  "padding": "6px 0", "borderBottom": "1px solid #f0f4f8"}))
+    return html.Div(rows)
+
 # ---------------------------------------------------------------------------
 # Tab builders
 # ---------------------------------------------------------------------------
@@ -326,6 +355,7 @@ def _collections_tab():
     ]
     return html.Div([
         # ── Create Collection ────────────────────────────────────────────────
+        html.Div(id="create-coll-form", style={"display": "none"}, children=[
         html.Div(style={**CARD, "maxWidth": "660px"}, children=[
             html.H2("Create Collection", style={"marginBottom": "1.2rem"}),
             html.Label("Person Name *", style={"fontWeight": "600"}),
@@ -348,16 +378,19 @@ def _collections_tab():
             ], style={"display": "flex", "gap": "10px", "alignItems": "center",
                       "marginBottom": "12px", "marginTop": "6px"}),
             html.Div(id="create-coll-meal-list",
-                     children=html.P("No meals added yet.", style={"color": "#888", "margin": 0}),
+                     children=_create_coll_meal_list_items([]),
                      style={"background": "#f9fafb", "borderRadius": "6px",
                             "padding": "10px", "minHeight": "50px", "marginBottom": "14px"}),
             html.Button("Create Collection", id="create-coll-btn", n_clicks=0, style=BTN),
             html.Div(id="create-coll-msg", style={"marginTop": "10px", "fontWeight": "600"}),
         ]),
+        ]),  # end create-coll-form
         # ── All Collections ──────────────────────────────────────────────────
         html.Div(style=CARD, children=[
             html.H2("All Collections", style={"marginBottom": "1rem"}),
             html.Div([
+                html.Button("＋  Create Collection", id="toggle-create-coll-btn",
+                            n_clicks=0, style={**BTN_GREEN, "marginRight": "8px"}),
                 html.Button("✏️  Edit Selected", id="edit-coll-btn", n_clicks=0,
                             disabled=True,
                             style={**BTN, "marginRight": "8px", "opacity": "0.45"}),
