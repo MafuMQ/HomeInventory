@@ -302,7 +302,6 @@ def register_callbacks(app):
     @app.callback(
         Output("meals-table",      "data"),
         Output("meals-table",      "selected_rows"),
-        Output("meal-select",      "options"),
         Output("edit-panel",       "style",    allow_duplicate=True),
         Output("edit-meal-msg",    "children", allow_duplicate=True),
         Output("meals-action-msg", "children"),
@@ -318,18 +317,17 @@ def register_callbacks(app):
         ing_list = _sync_qtys_from_inputs(ing_list or [], ctx.states_list[4])
         no_upd   = dash.no_update
         if not meal_id:
-            return no_upd, no_upd, no_upd, no_upd, html.Span("No meal selected.", style={"color": "red"}), ""
+            return no_upd, no_upd, no_upd, html.Span("No meal selected.", style={"color": "red"}), ""
         if not name or not name.strip():
-            return no_upd, no_upd, no_upd, no_upd, html.Span("Meal name is required.", style={"color": "red"}), ""
+            return no_upd, no_upd, no_upd, html.Span("Meal name is required.", style={"color": "red"}), ""
         if not ing_list:
-            return no_upd, no_upd, no_upd, no_upd, html.Span("At least one ingredient required.", style={"color": "red"}), ""
+            return no_upd, no_upd, no_upd, html.Span("At least one ingredient required.", style={"color": "red"}), ""
         pairs = [(item["ingredient_id"], item["quantity"]) for item in ing_list]
         err   = update_meal(meal_id, name.strip(), desc or None, pairs)
         if err:
-            return no_upd, no_upd, no_upd, no_upd, html.Span(f"Error: {err}", style={"color": "red"}), ""
+            return no_upd, no_upd, no_upd, html.Span(f"Error: {err}", style={"color": "red"}), ""
         updated_meals = fetch_meals()
-        opts = [{"label": m["name"], "value": m["id"]} for m in updated_meals]
-        return updated_meals, [], opts, EDIT_CARD_HIDDEN, "", html.Span("✓ Meal updated.", style={"color": "green"})
+        return updated_meals, [], EDIT_CARD_HIDDEN, "", html.Span("✓ Meal updated.", style={"color": "green"})
 
     # -----------------------------------------------------------------------
     # Meals tab: remove ingredient from edit list
@@ -375,7 +373,6 @@ def register_callbacks(app):
     @app.callback(
         Output("meals-table",      "data",          allow_duplicate=True),
         Output("meals-table",      "selected_rows", allow_duplicate=True),
-        Output("meal-select",      "options",       allow_duplicate=True),
         Output("meals-action-msg", "children",      allow_duplicate=True),
         Output("pending-delete-id","data",          allow_duplicate=True),
         Input("delete-confirm", "submit_n_clicks"),
@@ -387,8 +384,7 @@ def register_callbacks(app):
             raise dash.exceptions.PreventUpdate
         delete_meal(meal_id)
         updated_meals = fetch_meals()
-        opts = [{"label": m["name"], "value": m["id"]} for m in updated_meals]
-        return updated_meals, [], opts, html.Span("✓ Meal deleted.", style={"color": "green"}), None
+        return updated_meals, [], html.Span("✓ Meal deleted.", style={"color": "green"}), None
 
     # -----------------------------------------------------------------------
     # Meals tab: cost breakdown
@@ -396,12 +392,14 @@ def register_callbacks(app):
 
     @app.callback(
         Output("cost-output", "children"),
-        Input("meal-select", "value"),
+        Input("meals-table", "selected_rows"),
+        State("meals-table", "data"),
         prevent_initial_call=True,
     )
-    def show_cost(meal_id):
-        if not meal_id:
+    def show_cost(selected_rows, table_data):
+        if not selected_rows or not table_data:
             return ""
+        meal_id = table_data[selected_rows[0]]["id"]
         data = fetch_meal_cost(meal_id)
         if not data:
             return html.P("Meal not found.", style={"color": "red"})
@@ -516,7 +514,6 @@ def register_callbacks(app):
         Output("coll-create-meal-store",  "data",     allow_duplicate=True),
         Output("create-coll-meal-list",   "children", allow_duplicate=True),
         Output("colls-table",             "data",     allow_duplicate=True),
-        Output("coll-cost-select",        "options",  allow_duplicate=True),
         Input("create-coll-btn", "n_clicks"),
         State("create-coll-person",     "value"),
         State("create-coll-period",     "value"),
@@ -527,20 +524,19 @@ def register_callbacks(app):
     def submit_collection(_, person, period, meal_list, _qtys):
         meal_list = _sync_qtys_from_inputs(meal_list or [], ctx.states_list[3], "meal_id")
         if not person or not person.strip():
-            return html.Span("Person name is required.", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update, dash.no_update
+            return html.Span("Person name is required.", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update
         if not period:
-            return html.Span("Period is required.", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update, dash.no_update
+            return html.Span("Period is required.", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update
         if not meal_list:
-            return html.Span("Add at least one meal.", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update, dash.no_update
+            return html.Span("Add at least one meal.", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update
         pairs = [(item["meal_id"], item["quantity"]) for item in meal_list]
         coll_id, err = insert_collection(person.strip(), period, pairs)
         if err:
-            return html.Span(f"Error: {err}", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update, dash.no_update
+            return html.Span(f"Error: {err}", style={"color": "red"}), meal_list, _create_coll_meal_list_items(meal_list), dash.no_update
         updated_colls = fetch_collections()
-        opts = [{"label": f"{c['person_name']} — {c['period']}", "value": c["id"]} for c in updated_colls]
         return (
             html.Span(f"✓ Collection created for '{person.strip()}' (ID {coll_id}).", style={"color": "green"}),
-            [], _create_coll_meal_list_items([]), updated_colls, opts,
+            [], _create_coll_meal_list_items([]), updated_colls,
         )
 
     # -----------------------------------------------------------------------
@@ -599,7 +595,6 @@ def register_callbacks(app):
     @app.callback(
         Output("colls-table",          "data",          allow_duplicate=True),
         Output("colls-table",          "selected_rows", allow_duplicate=True),
-        Output("coll-cost-select",     "options",       allow_duplicate=True),
         Output("edit-coll-panel",      "style",         allow_duplicate=True),
         Output("edit-coll-msg",        "children",      allow_duplicate=True),
         Output("colls-action-msg",     "children",      allow_duplicate=True),
@@ -615,20 +610,19 @@ def register_callbacks(app):
         meal_list = _sync_qtys_from_inputs(meal_list or [], ctx.states_list[4], "meal_id")
         no_upd = dash.no_update
         if not coll_id:
-            return no_upd, no_upd, no_upd, no_upd, html.Span("No collection selected.", style={"color": "red"}), ""
+            return no_upd, no_upd, no_upd, html.Span("No collection selected.", style={"color": "red"}), ""
         if not person or not person.strip():
-            return no_upd, no_upd, no_upd, no_upd, html.Span("Person name is required.", style={"color": "red"}), ""
+            return no_upd, no_upd, no_upd, html.Span("Person name is required.", style={"color": "red"}), ""
         if not period:
-            return no_upd, no_upd, no_upd, no_upd, html.Span("Period is required.", style={"color": "red"}), ""
+            return no_upd, no_upd, no_upd, html.Span("Period is required.", style={"color": "red"}), ""
         if not meal_list:
-            return no_upd, no_upd, no_upd, no_upd, html.Span("At least one meal required.", style={"color": "red"}), ""
+            return no_upd, no_upd, no_upd, html.Span("At least one meal required.", style={"color": "red"}), ""
         pairs = [(item["meal_id"], item["quantity"]) for item in meal_list]
         err = update_collection(coll_id, person.strip(), period, pairs)
         if err:
-            return no_upd, no_upd, no_upd, no_upd, html.Span(f"Error: {err}", style={"color": "red"}), ""
+            return no_upd, no_upd, no_upd, html.Span(f"Error: {err}", style={"color": "red"}), ""
         updated_colls = fetch_collections()
-        opts = [{"label": f"{c['person_name']} — {c['period']}", "value": c["id"]} for c in updated_colls]
-        return updated_colls, [], opts, EDIT_COLL_HIDDEN, "", html.Span("✓ Collection updated.", style={"color": "green"})
+        return updated_colls, [], EDIT_COLL_HIDDEN, "", html.Span("✓ Collection updated.", style={"color": "green"})
 
     # -----------------------------------------------------------------------
     # Collections tab: remove meal from edit list
@@ -678,7 +672,6 @@ def register_callbacks(app):
     @app.callback(
         Output("colls-table",            "data",          allow_duplicate=True),
         Output("colls-table",            "selected_rows", allow_duplicate=True),
-        Output("coll-cost-select",       "options",       allow_duplicate=True),
         Output("colls-action-msg",       "children",      allow_duplicate=True),
         Output("pending-delete-coll-id", "data",          allow_duplicate=True),
         Input("delete-coll-confirm", "submit_n_clicks"),
@@ -690,8 +683,7 @@ def register_callbacks(app):
             raise dash.exceptions.PreventUpdate
         delete_collection(coll_id)
         updated_colls = fetch_collections()
-        opts = [{"label": f"{c['person_name']} — {c['period']}", "value": c["id"]} for c in updated_colls]
-        return updated_colls, [], opts, html.Span("✓ Collection deleted.", style={"color": "green"}), None
+        return updated_colls, [], html.Span("✓ Collection deleted.", style={"color": "green"}), None
 
     # -----------------------------------------------------------------------
     # Collections tab: cost breakdown
@@ -699,12 +691,14 @@ def register_callbacks(app):
 
     @app.callback(
         Output("coll-cost-output", "children"),
-        Input("coll-cost-select", "value"),
+        Input("colls-table", "selected_rows"),
+        State("colls-table", "data"),
         prevent_initial_call=True,
     )
-    def show_coll_cost(coll_id):
-        if not coll_id:
+    def show_coll_cost(selected_rows, table_data):
+        if not selected_rows or not table_data:
             return ""
+        coll_id = table_data[selected_rows[0]]["id"]
         data = fetch_collection_cost(coll_id)
         if not data:
             return html.P("Collection not found.", style={"color": "red"})

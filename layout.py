@@ -237,7 +237,6 @@ def _meals_tab(stored_ings=None):
     stored_ings = stored_ings or []
     meals = fetch_meals()
     ingredients = fetch_ingredients()
-    cost_options = [{"label": m["name"], "value": m["id"]} for m in meals]
     ing_options  = [{"label": f"{i['name']} ({i['unit']})", "value": i["id"]}
                     for i in ingredients]
     return html.Div([
@@ -299,6 +298,7 @@ def _meals_tab(stored_ings=None):
             ),
             dcc.ConfirmDialog(id="delete-confirm", message=""),
             html.Div(id="meals-action-msg", style={"marginTop": "10px", "fontWeight": "600"}),
+            html.Div(id="cost-output", style={"marginTop": "1.5rem"}),
         ]),
         # ── Edit panel ───────────────────────────────────────────────────────
         html.Div(id="edit-panel", style=EDIT_CARD_HIDDEN, children=[
@@ -330,13 +330,6 @@ def _meals_tab(stored_ings=None):
             ]),
             html.Div(id="edit-meal-msg", style={"marginTop": "10px", "fontWeight": "600"}),
         ]),
-        # ── Cost breakdown ───────────────────────────────────────────────────
-        html.Div(style=CARD, children=[
-            html.H2("Cost Breakdown", style={"marginBottom": "1rem"}),
-            dcc.Dropdown(id="meal-select", options=cost_options,
-                         placeholder="Select a meal to view its cost…"),
-            html.Div(id="cost-output", style={"marginTop": "1.5rem"}),
-        ]),
     ])
 
 
@@ -344,8 +337,7 @@ def _collections_tab():
     collections = fetch_collections()
     meals       = fetch_meals()
     meal_opts   = [{"label": m["name"], "value": m["id"]} for m in meals]
-    coll_opts   = [{"label": f"{c['person_name']} — {c['period']}", "value": c["id"]}
-                   for c in collections]
+
     period_opts = [
         {"label": "Day",     "value": "day"},
         {"label": "Week",    "value": "week"},
@@ -414,6 +406,7 @@ def _collections_tab():
             ),
             dcc.ConfirmDialog(id="delete-coll-confirm", message=""),
             html.Div(id="colls-action-msg", style={"marginTop": "10px", "fontWeight": "600"}),
+            html.Div(id="coll-cost-output", style={"marginTop": "1.5rem"}),
         ]),
         # ── Edit Collection panel ────────────────────────────────────────────
         html.Div(id="edit-coll-panel", style=EDIT_COLL_HIDDEN, children=[
@@ -445,13 +438,6 @@ def _collections_tab():
                 html.Button("Cancel", id="cancel-coll-edit-btn", n_clicks=0, style=BTN_GRAY),
             ]),
             html.Div(id="edit-coll-msg", style={"marginTop": "10px", "fontWeight": "600"}),
-        ]),
-        # ── Cost Breakdown ───────────────────────────────────────────────────
-        html.Div(style=CARD, children=[
-            html.H2("Collection Cost Breakdown", style={"marginBottom": "1rem"}),
-            dcc.Dropdown(id="coll-cost-select", options=coll_opts,
-                         placeholder="Select a collection to view its total cost…"),
-            html.Div(id="coll-cost-output", style={"marginTop": "1.5rem"}),
         ]),
     ])
 
